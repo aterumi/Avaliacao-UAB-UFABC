@@ -20,7 +20,7 @@ if (json_creds != "") {
   writeLines(json_creds, temp_json)
   gs4_auth(path = temp_json)
 } else {
-  # Fallback para autenticação interativa caso você rode localmente no VS Code/RStudio
+  # Fallback para autenticação interativa ao testar localmente no VS Code/RStudio
   gs4_auth()
 }
 
@@ -29,50 +29,57 @@ sheet_url <- Sys.getenv("GS4_SHEET_URL")
 raw_data <- read_sheet(sheet_url, sheet = 1)
 
 # 3. Padronização de Colunas e Tratamento (ETL)
-# Mapeamento por posição das colunas da planilha do Google Forms
+# Mapeamento por posição das 25 colunas da planilha (Timestamp + 24 questões)
 df <- raw_data %>%
   rename(
     timestamp = 1,
-    curso     = 2,
-    polo      = 3,
-    q_02      = 4,  # Conectividade
-    q_03      = 5,  # Tempo de dedicação
-    q_04      = 6,  # Navegação Moodle
-    q_05      = 7,  # Qualidade Materiais
-    q_06      = 8,  # Acessibilidade
-    q_07      = 9,  # Atuação Docente
-    q_08      = 10, # Tutoria a Distância
-    q_09      = 11, # Tutoria Presencial
-    q_10      = 12, # Infraestrutura Física do Polo
-    q_11      = 13, # Atendimento Administrativo no Polo
-    q_12      = 14, # Divulgação de Encontros Presenciais
-    q_13      = 15, # Secretaria Acadêmica UFABC
-    q_14      = 16, # Comunicação Geral
-    q_15      = 17, # Autonomia e Engajamento
-    q_16      = 18, # Satisfação Global
-    q_17      = 19, # Permanência / Intenção de Desistência
-    q_18      = 20, # Pontos Fortes (Aberta)
-    q_19      = 21  # Pontos de Melhoria (Aberta)
+    curso     = 2,  # Q1: Curso
+    polo      = 3,  # Q2: Polo Presencial
+    q_03      = 4,  # Q3: Tempo de dedicação semanal
+    q_04      = 5,  # Q4: Coerência Curricular (Dim. 1)
+    q_05      = 6,  # Q5: Carga Horária e Cronograma (Dim. 1)
+    q_06      = 7,  # Q6: Usabilidade do AVA/Moodle (Dim. 2)
+    q_07      = 8,  # Q7: Interatividade (Dim. 2)
+    q_08      = 9,  # Q8: Conectividade Pessoal (Dim. 2)
+    q_09      = 10, # Q9: Qualidade e Linguagem do Material (Dim. 3)
+    q_10      = 11, # Q10: Diversidade de Mídias e Acessibilidade (Dim. 3)
+    q_11      = 12, # Q11: Coerência Avaliativa (Dim. 4)
+    q_12      = 13, # Q12: Devolutivas / Feedbacks (Dim. 4)
+    q_13      = 14, # Q13: Atuação Docente (Dim. 5)
+    q_14      = 15, # Q14: Tutoria a Distância (Dim. 5)
+    q_15      = 16, # Q15: Tutoria Presencial (Dim. 5)
+    q_16      = 17, # Q16: Suporte Técnico (Dim. 5)
+    q_17      = 18, # Q17: Laboratórios e Conectividade no Polo (Dim. 6)
+    q_18      = 19, # Q18: Biblioteca e Espaços de Estudo (Dim. 6)
+    q_19      = 20, # Q19: Secretaria Acadêmica UFABC (Dim. 7)
+    q_20      = 21, # Q20: Coordenação e Comunicação Institucional (Dim. 7)
+    q_21      = 22, # Q21: Satisfação Global (Dim. 8)
+    q_22      = 23, # Q22: Fatores de Permanência / Risco de Evasão (Dim. 8)
+    q_23      = 24, # Q23: Pontos Fortes (Aberta)
+    q_24      = 25  # Q24: Sugestões de Melhoria (Aberta)
   ) %>%
   mutate(
-    # Converte respostas não aplicáveis em NA para não distorcer as médias
-    across(c(q_02, q_04:q_16), ~ na_if(as.character(.), "Não se aplica")),
-    across(c(q_02, q_04:q_16), ~ na_if(as.character(.), "Não utilizo")),
-    across(c(q_02, q_04:q_16), as.numeric)
+    # Converte opções não aplicáveis em NA para não distorcer as médias
+    across(q_04:q_21, ~ na_if(as.character(.), "Não se aplica")),
+    across(q_04:q_21, ~ na_if(as.character(.), "Não utilizo")),
+    across(q_04:q_21, ~ na_if(as.character(.), "Não utilizei")),
+    across(q_04:q_21, as.numeric)
   ) %>%
   rowwise() %>%
   mutate(
-    iid = mean(c(q_02, q_04, q_05, q_06), na.rm = TRUE), # Índice de Infraestrutura Digital
-    imp = mean(c(q_07, q_08, q_09), na.rm = TRUE),       # Índice de Mediação Pedagógica
-    isp = mean(c(q_10, q_11, q_12), na.rm = TRUE),       # Índice de Suporte do Polo
-    igi = mean(c(q_13, q_14), na.rm = TRUE)              # Índice de Gestão Institucional
+    icc = mean(c(q_04, q_05), na.rm = TRUE),             # Concepção e Currículo
+    isc = mean(c(q_06, q_07, q_08), na.rm = TRUE),       # Sistemas de Comunicação
+    imd = mean(c(q_09, q_10), na.rm = TRUE),             # Material Didático
+    iav = mean(c(q_11, q_12), na.rm = TRUE),             # Avaliação da Aprendizagem
+    iem = mean(c(q_13, q_14, q_15, q_16), na.rm = TRUE), # Equipe Multidisciplinar
+    iig = mean(c(q_17, q_18, q_19, q_20), na.rm = TRUE)  # Infraestrutura e Gestão
   ) %>%
   ungroup()
 
 # 4. Métricas Globais para os Cartões (KPIs)
 total_resp   <- nrow(df)
-media_global <- round(mean(df$q_16, na.rm = TRUE), 2)
-pct_evasao   <- round(mean(df$q_17 != "Não pensei", na.rm = TRUE) * 100, 1)
+media_global <- round(mean(df$q_21, na.rm = TRUE), 2)
+pct_evasao   <- round(mean(df$q_22 != "Não pensei", na.rm = TRUE) * 100, 1)
 ultima_att   <- format(Sys.time(), "%d/%m/%Y %H:%M")
 ```
 
@@ -106,16 +113,18 @@ list(icon = "clock-history", color = "light", value = ultima_att)
 
 ## Row {height=78%}
 
-### Column {width=55%}
+### Column {width=58%}
 
 ```{r}
-#| title: "Média dos Índices Sintéticos (Linha vermelha = Meta 4,0)"
+#| title: "Referenciais de Qualidade MEC — Índices Sintéticos (Meta = 4,0)"
 indices_df <- df %>%
   summarise(
-    `Infraestrutura Digital (IID)` = mean(iid, na.rm = TRUE),
-    `Mediação Pedagógica (IMP)`    = mean(imp, na.rm = TRUE),
-    `Suporte do Polo (ISP)`        = mean(isp, na.rm = TRUE),
-    `Gestão Institucional (IGI)`   = mean(igi, na.rm = TRUE)
+    `Concepção e Currículo (ICC)`     = mean(icc, na.rm = TRUE),
+    `Sistemas de Comunicação (ISC)`   = mean(isc, na.rm = TRUE),
+    `Material Didático (IMD)`         = mean(imd, na.rm = TRUE),
+    `Avaliação da Aprendizagem (IAV)` = mean(iav, na.rm = TRUE),
+    `Equipe Multidisciplinar (IEM)`   = mean(iem, na.rm = TRUE),
+    `Infraestrutura e Gestão (IIG)`   = mean(iig, na.rm = TRUE)
   ) %>%
   pivot_longer(everything(), names_to = "Dimensao", values_to = "Media") %>%
   mutate(Media = round(Media, 2))
@@ -135,25 +144,25 @@ plot_ly(
     yaxis = list(title = ""),
     shapes = list(
       list(
-        type = "line", x0 = 4, x1 = 4, y0 = -0.5, y1 = 3.5,
+        type = "line", x0 = 4, x1 = 4, y0 = -0.5, y1 = 5.5,
         line = list(color = "#d9534f", dash = "dash", width = 2)
       )
     )
   )
 ```
 
-### Column {width=45%}
+### Column {width=42%}
 
 ```{r}
-#| title: "Diagnóstico de Permanência e Motivos de Evasão (Q17)"
+#| title: "Fatores de Permanência e Risco de Evasão (Q22)"
 evasao_df <- df %>%
-  filter(!is.na(q_17)) %>%
-  count(q_17) %>%
+  filter(!is.na(q_22)) %>%
+  count(q_22) %>%
   arrange(desc(n))
 
 plot_ly(
   evasao_df,
-  labels = ~q_17,
+  labels = ~q_22,
   values = ~n,
   type = "pie",
   hole = 0.45,
@@ -170,19 +179,21 @@ plot_ly(
 ## Row
 
 ```{r}
-#| title: "Semáforo de Desempenho por Polo Presencial (Verde > 4,0 | Amarelo 3,0–4,0 | Vermelho < 3,0)"
+#| title: "Semáforo dos Referenciais por Polo Presencial (Verde > 4,0 | Amarelo 3,0–4,0 | Vermelho < 3,0)"
 polo_summary <- df %>%
   group_by(Polo = polo) %>%
   summarise(
-    Respondentes          = n(),
-    `Infra. Digital`      = round(mean(iid, na.rm = TRUE), 2),
-    `Mediação Pedagógica` = round(mean(imp, na.rm = TRUE), 2),
-    `Suporte Polo`        = round(mean(isp, na.rm = TRUE), 2),
-    `Gestão UFABC`        = round(mean(igi, na.rm = TRUE), 2),
-    `Satisfação Geral`    = round(mean(q_16, na.rm = TRUE), 2),
+    Resp.                 = n(),
+    `Currículo (ICC)`     = round(mean(icc, na.rm = TRUE), 2),
+    `Comunicação (ISC)`   = round(mean(isc, na.rm = TRUE), 2),
+    `Material (IMD)`      = round(mean(imd, na.rm = TRUE), 2),
+    `Avaliação (IAV)`     = round(mean(iav, na.rm = TRUE), 2),
+    `Equipe (IEM)`        = round(mean(iem, na.rm = TRUE), 2),
+    `Infra/Gestão (IIG)`  = round(mean(iig, na.rm = TRUE), 2),
+    `Satisfação Geral`    = round(mean(q_21, na.rm = TRUE), 2),
     .groups = "drop"
   ) %>%
-  arrange(desc(Respondentes))
+  arrange(desc(Resp.))
 
 datatable(
   polo_summary,
@@ -191,7 +202,7 @@ datatable(
   rownames = FALSE
 ) %>%
   formatStyle(
-    c("Infra. Digital", "Mediação Pedagógica", "Suporte Polo", "Gestão UFABC", "Satisfação Geral"),
+    c("Currículo (ICC)", "Comunicação (ISC)", "Material (IMD)", "Avaliação (IAV)", "Equipe (IEM)", "Infra/Gestão (IIG)", "Satisfação Geral"),
     backgroundColor = styleInterval(c(3.0, 4.0), c("#f8d7da", "#fff3cd", "#d4edda"))
   )
 ```
@@ -201,19 +212,21 @@ datatable(
 ## Row
 
 ```{r}
-#| title: "Comparativo de Indicadores por Curso UAB/UFABC"
+#| title: "Comparativo dos Referenciais de Qualidade por Curso UAB/UFABC"
 curso_summary <- df %>%
   group_by(Curso = curso) %>%
   summarise(
-    Respondentes          = n(),
-    `Infra. Digital`      = round(mean(iid, na.rm = TRUE), 2),
-    `Mediação Pedagógica` = round(mean(imp, na.rm = TRUE), 2),
-    `Suporte Polo`        = round(mean(isp, na.rm = TRUE), 2),
-    `Gestão UFABC`        = round(mean(igi, na.rm = TRUE), 2),
-    `Satisfação Geral`    = round(mean(q_16, na.rm = TRUE), 2),
+    Resp.                 = n(),
+    `Currículo (ICC)`     = round(mean(icc, na.rm = TRUE), 2),
+    `Comunicação (ISC)`   = round(mean(isc, na.rm = TRUE), 2),
+    `Material (IMD)`      = round(mean(imd, na.rm = TRUE), 2),
+    `Avaliação (IAV)`     = round(mean(iav, na.rm = TRUE), 2),
+    `Equipe (IEM)`        = round(mean(iem, na.rm = TRUE), 2),
+    `Infra/Gestão (IIG)`  = round(mean(iig, na.rm = TRUE), 2),
+    `Satisfação Geral`    = round(mean(q_21, na.rm = TRUE), 2),
     .groups = "drop"
   ) %>%
-  arrange(desc(Respondentes))
+  arrange(desc(Resp.))
 
 datatable(
   curso_summary,
@@ -222,7 +235,7 @@ datatable(
   rownames = FALSE
 ) %>%
   formatStyle(
-    c("Infra. Digital", "Mediação Pedagógica", "Suporte Polo", "Gestão UFABC", "Satisfação Geral"),
+    c("Currículo (ICC)", "Comunicação (ISC)", "Material (IMD)", "Avaliação (IAV)", "Equipe (IEM)", "Infra/Gestão (IIG)", "Satisfação Geral"),
     backgroundColor = styleInterval(c(3.0, 4.0), c("#f8d7da", "#fff3cd", "#d4edda"))
   )
 ```
@@ -237,10 +250,10 @@ comentarios_df <- df %>%
   select(
     Curso = curso,
     Polo = polo,
-    `Pontos Fortes (Q18)` = q_18,
-    `Pontos de Melhoria (Q19)` = q_19
+    `Pontos Fortes (Q23)` = q_23,
+    `Sugestões de Melhoria (Q24)` = q_24
   ) %>%
-  filter(!is.na(`Pontos Fortes (Q18)`) | !is.na(`Pontos de Melhoria (Q19)`))
+  filter(!is.na(`Pontos Fortes (Q23)`) | !is.na(`Sugestões de Melhoria (Q24)`))
 
 datatable(
   comentarios_df,
