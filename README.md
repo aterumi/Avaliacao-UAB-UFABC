@@ -1,8 +1,8 @@
 # 📊 Avaliação Institucional — Cursos UAB/UFABC
 
-Painel interativo de monitoramento e avaliação diagnóstica dos cursos da **Universidade Aberta do Brasil (UAB)** na **Universidade Federal do ABC (UFABC)**, coordenado pelo Núcleo Educacional de Tecnologias e Línguas (NETEL).
+Painel interativo de monitoramento e avaliação diagnóstica dos cursos da **Universidade Aberta do Brasil (UAB)** na **Universidade Federal do ABC (UFABC)**.
 
-🔗 **Acesse o Dashboard publicado:** `https://<seu-usuario>.github.io/avaliacao-uab-ufabc/` *(substitua pelo link gerado em Settings > Pages)*
+🔗 **Acesse o Dashboard publicado:** `https://aterumi.github.io/avaliacao-uab-ufabc/`**
 
 ---
 
