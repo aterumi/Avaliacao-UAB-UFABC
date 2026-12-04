@@ -8,6 +8,17 @@ format:
     nav-buttons:
       - icon: github
         href: https://github.com/aterumi/Avaliacao-UAB-UFABC
+
+<style>
+.card-data .value-box-value {
+  font-size: clamp(0.95rem, 2vw, 1.25rem) !important;
+  line-height: 1.2;
+}
+.card-data .value-box-title {
+  font-size: 0.85rem !important;
+}
+</style>
+
 ---
 ```{r setup, include=FALSE}
 library(tidyverse)
@@ -34,33 +45,20 @@ raw_data <- read_sheet(sheet_url, sheet = 1)
 # 3. Padronização de Colunas e Tratamento (ETL)
 # Mapeamento por posição das 25 colunas da planilha (Timestamp + 24 questões)
 df <- raw_data %>%
-  rename(
-    timestamp = 1,
-    curso     = 2,  # Q1: Curso
-    polo      = 3,  # Q2: Polo Presencial
-    q_03      = 4,  # Q3: Tempo de dedicação semanal
-    q_04      = 5,  # Q4: Coerência Curricular (Dim. 1)
-    q_05      = 6,  # Q5: Carga Horária e Cronograma (Dim. 1)
-    q_06      = 7,  # Q6: Usabilidade do AVA/Moodle (Dim. 2)
-    q_07      = 8,  # Q7: Interatividade (Dim. 2)
-    q_08      = 9,  # Q8: Conectividade Pessoal (Dim. 2)
-    q_09      = 10, # Q9: Qualidade e Linguagem do Material (Dim. 3)
-    q_10      = 11, # Q10: Diversidade de Mídias e Acessibilidade (Dim. 3)
-    q_11      = 12, # Q11: Coerência Avaliativa (Dim. 4)
-    q_12      = 13, # Q12: Devolutivas / Feedbacks (Dim. 4)
-    q_13      = 14, # Q13: Atuação Docente (Dim. 5)
-    q_14      = 15, # Q14: Tutoria a Distância (Dim. 5)
-    q_15      = 16, # Q15: Tutoria Presencial (Dim. 5)
-    q_16      = 17, # Q16: Suporte Técnico (Dim. 5)
-    q_17      = 18, # Q17: Laboratórios e Conectividade no Polo (Dim. 6)
-    q_18      = 19, # Q18: Biblioteca e Espaços de Estudo (Dim. 6)
-    q_19      = 20, # Q19: Secretaria Acadêmica UFABC (Dim. 7)
-    q_20      = 21, # Q20: Coordenação e Comunicação Institucional (Dim. 7)
-    q_21      = 22, # Q21: Satisfação Global (Dim. 8)
-    q_22      = 23, # Q22: Fatores de Permanência / Risco de Evasão (Dim. 8)
-    q_23      = 24, # Q23: Pontos Fortes (Aberta)
-    q_24      = 25  # Q24: Sugestões de Melhoria (Aberta)
-  ) %>%
+# Renomeia as 27 colunas da planilha vinculada ao Forms atualizado
+names(df_raw) <- c(
+  "timestamp",
+  "curso", "polo", "horas_estudo", "estado", "municipio", # Bloco 0 (Q1 a Q5)
+  "q06_curriculo", "q07_carga_horaria",                   # Dimensão 1: ICC (Q6-Q7)
+  "q08_ava_usabilidade", "q09_interatividade", "q10_conectividade", # Dimensão 2: ISC (Q8-Q10)
+  "q11_material_qualidade", "q12_acessibilidade",         # Dimensão 3: IMD (Q11-Q12)
+  "q13_coerencia_aval", "q14_feedback",                   # Dimensão 4: IAV (Q13-Q14)
+  "q15_docente", "q16_tutor_dist", "q17_tutor_pres", "q18_suporte", # Dimensão 5: IEM (Q15-Q18)
+  "q19_polo_lab", "q20_biblioteca", "q21_secretaria", "q22_coordenacao", # Dimensão 6 e 7: IIG (Q19-Q22)
+  "q23_satisfacao_global",                                # Satisfação Global (Q23)
+  "q24_evasao_motivo",                                    # Permanência (Q24)
+  "q25_pontos_fortes", "q26_sugestoes"                    # Relatos Abertos (Q25-Q26)
+) %>%
   mutate(
     # Converte opções não aplicáveis em NA para não distorcer as médias
     across(q_04:q_21, ~ na_if(as.character(.), "Não se aplica")),
