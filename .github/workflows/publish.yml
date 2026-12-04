@@ -4,9 +4,9 @@ on:
   # Executa automaticamente ao enviar alterações para a branch main
   push:
     branches: [main]
-  # Executa diariamente às 12:00 (horário de Brasília / 09:00 UTC)
+  # Executa diariamente às 15:00 (horário de Brasília / 018:00 UTC)
   schedule:
-    - cron: '0 15 * * *'
+    - cron: '0 18 * * *'
   # Permite disparar a atualização manualmente com 1 clique na aba Actions
   workflow_dispatch:
 
