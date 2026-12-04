@@ -1,11 +1,14 @@
 ---
 title: "Avaliação Institucional — Cursos UAB/UFABC"
-format: 
+subtitle: "Monitoramento alinhado aos Referenciais de Qualidade para EaD (MEC)"
+format:
   dashboard:
     theme: cosmo
-    nav-buttons: [github]
+    scrolling: true
+    nav-buttons:
+      - icon: github
+        href: https://github.com/aterumi/Avaliacao-UAB-UFABC
 ---
-
 ```{r setup, include=FALSE}
 library(tidyverse)
 library(googlesheets4)
@@ -140,6 +143,9 @@ plot_ly(
   marker = list(color = "#006633")
 ) %>%
   layout(
+    autosize = TRUE,
+    legend = list(orientation = "h", x = 0, y = -0.25),
+    margin = list(l = 40, r = 20, t = 40, b = 60)
     xaxis = list(title = "Nota Média (1 a 5)", range = c(0, 5.2)),
     yaxis = list(title = ""),
     shapes = list(
@@ -149,6 +155,7 @@ plot_ly(
       )
     )
   )
+  config(responsive = TRUE, displayModeBar = FALSE)
 ```
 
 ### Column {width=42%}
@@ -169,9 +176,13 @@ plot_ly(
   textinfo = "percent"
 ) %>%
   layout(
+    autosize = TRUE,
     showlegend = TRUE,
-    legend = list(orientation = "h", y = -0.1)
+    legend = list(orientation = "h", x = 0, y = -0.25),
+    margin = list(l = 40, r = 20, t = 40, b = 60)
+    
   )
+  config(responsive = TRUE, displayModeBar = FALSE)
 ```
 
 # Diagnóstico por Polo
@@ -198,7 +209,13 @@ polo_summary <- df %>%
 datatable(
   polo_summary,
   filter = "top",
-  options = list(pageLength = 15, autoWidth = TRUE),
+  extensions = "Responsive",
+  options = list(
+    pageLength = 5,
+    autoWidth = TRUE,
+    scrollX = TRUE,
+    language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json")
+  ),
   rownames = FALSE
 ) %>%
   formatStyle(
@@ -258,7 +275,13 @@ comentarios_df <- df %>%
 datatable(
   comentarios_df,
   filter = "top",
-  options = list(pageLength = 10, autoWidth = TRUE),
+  extensions = "Responsive",
+  options = list(
+    pageLength = 5,
+    autoWidth = TRUE,
+    scrollX = TRUE,
+    language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json")
+  )
   rownames = FALSE
 )
 ```
