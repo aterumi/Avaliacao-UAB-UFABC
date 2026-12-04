@@ -109,7 +109,11 @@ list(icon = "exclamation-triangle-fill", color = "warning", value = paste0(pct_e
 ```{r}
 #| content: valuebox
 #| title: "Última Atualização"
-list(icon = "clock-history", color = "light", value = ultima_att)
+list(icon = "clock-history", color = "light", value = ultima_att) 
+Última atualização
+::: {.valuebox .card-data icon="clock" color="light"}
+`r format(Sys.time(),  tz = "America/Sao_Paulo", "%d/%m/%Y %H:%M")`
+:::
 ```
 
 ## Row {height=78%}
