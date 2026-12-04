@@ -7,7 +7,8 @@ format:
     scrolling: true
     nav-buttons:
       - icon: github
-        href: https://github.com/aterumi/Avaliacao-UAB-UFABC
+        href: "https://github.com/aterumi/Avaliacao-UAB-UFABC"
+---
 
 <style>
 .card-data .value-box-value {
@@ -18,7 +19,6 @@ format:
   font-size: 0.85rem !important;
 }
 </style>
-
 ---
 ```{r setup, include=FALSE}
 library(tidyverse)
