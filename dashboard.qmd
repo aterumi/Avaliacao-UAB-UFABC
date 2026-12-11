@@ -20,9 +20,9 @@ format:
 }
 </style>
 
+```{r setup}
+#| include: false
 
-```
-{r setup, include=FALSE}
 library(tidyverse)
 library(googlesheets4)
 library(plotly)
@@ -36,70 +36,14 @@ if (json_creds != "") {
   writeLines(json_creds, temp_json)
   gs4_auth(path = temp_json)
 } else {
-  # Fallback para autenticação interativa ao testar localmente no VS Code/RStudio
   gs4_auth()
 }
 
-# 2. Leitura direta da planilha vinculada ao Google Forms
+# 2. Leitura direta da planilha vinculada ao Google Forms (32 colunas)
 sheet_url <- Sys.getenv("GS4_SHEET_URL")
-raw_data <- read_sheet(sheet_url, sheet = 1)
+df_raw <- read_sheet(sheet_url, sheet = 1)
 
-# 3. Padronização de Colunas e Tratamento (ETL)
-# Mapeamento por posição das 25 colunas da planilha (Timestamp + 24 questões)
-df <- raw_data %>%
-# Renomeia as 27 colunas da planilha vinculada ao Forms atualizado
-names(df_raw) <- c(
-  "timestamp",
-  "curso", "polo", "horas_estudo", "estado", "municipio", # Bloco 0 (Q1 a Q5)
-  "q06_curriculo", "q07_carga_horaria",                   # Dimensão 1: ICC (Q6-Q7)
-  "q08_ava_usabilidade", "q09_interatividade", "q10_conectividade", # Dimensão 2: ISC (Q8-Q10)
-  "q11_material_qualidade", "q12_acessibilidade",         # Dimensão 3: IMD (Q11-Q12)
-  "q13_coerencia_aval", "q14_feedback",                   # Dimensão 4: IAV (Q13-Q14)
-  "q15_docente", "q16_tutor_dist", "q17_tutor_pres", "q18_suporte", # Dimensão 5: IEM (Q15-Q18)
-  "q19_polo_lab", "q20_biblioteca", "q21_secretaria", "q22_coordenacao", # Dimensão 6 e 7: IIG (Q19-Q22)
-  "q23_satisfacao_global",                                # Satisfação Global (Q23)
-  "q24_evasao_motivo",                                    # Permanência (Q24)
-  "q25_pontos_fortes", "q26_sugestoes"                    # Relatos Abertos (Q25-Q26)
-) %>%
-  mutate(
-    # Converte opções não aplicáveis em NA para não distorcer as médias
-    across(q_04:q_21, ~ na_if(as.character(.), "Não se aplica")),
-    across(q_04:q_21, ~ na_if(as.character(.), "Não utilizo")),
-    across(q_04:q_21, ~ na_if(as.character(.), "Não utilizei")),
-    across(q_04:q_21, as.numeric)
-  ) %>%
-  rowwise() %>%
-  mutate(
-    icc = mean(c(q_04, q_05), na.rm = TRUE),             # Concepção e Currículo
-    isc = mean(c(q_06, q_07, q_08), na.rm = TRUE),       # Sistemas de Comunicação
-    imd = mean(c(q_09, q_10), na.rm = TRUE),             # Material Didático
-    iav = mean(c(q_11, q_12), na.rm = TRUE),             # Avaliação da Aprendizagem
-    iem = mean(c(q_13, q_14, q_15, q_16), na.rm = TRUE), # Equipe Multidisciplinar
-    iig = mean(c(q_17, q_18, q_19, q_20), na.rm = TRUE)  # Infraestrutura e Gestão
-  ) %>%
-  ungroup()
-
-# 4. Métricas Globais para os Cartões (KPIs)
-total_resp   <- nrow(df)
-media_global <- round(mean(df$q_21, na.rm = TRUE), 2)
-pct_evasao   <- round(mean(df$q_22 != "Não pensei", na.rm = TRUE) * 100, 1)
-ultima_att   <- format(Sys.time(), "%d/%m/%Y %H:%M")
-```#| label: setup
-#| include: false
-
-library(tidyverse)
-library(googlesheets4)
-library(plotly)
-library(DT)
-
-# Autenticação via conta de serviço (variável de ambiente no GitHub Actions)
-gs4_auth(path = Sys.getenv("GS4_SERVICE_ACCOUNT"))
-
-# Lê a planilha do Google Sheets usando a URL configurada nos Secrets
-sheet_url <- Sys.getenv("GS4_SHEET_URL")
-df_raw <- read_sheet(sheet_url)
-
-# Renomeia as 32 colunas SEM usar pipe (%>%) no final desta atribuição
+# 3. Renomeação das 32 colunas (SEM usar %>% no final desta linha)
 names(df_raw) <- c(
   "timestamp",
   "curso", "polo", "horas_estudo", "estado", "municipio",
@@ -127,230 +71,24 @@ cols_numericas <- c(
   "q23_satisfacao_global", "q31_contribuicao_formativa"
 )
 
-# Processamento e cálculo dos índices sintéticos (MEC)
+# 4. Tratamento (ETL) e cálculo dos índices sintéticos (MEC)
 df <- df_raw %>%
   mutate(
     across(all_of(cols_numericas), ~ suppressWarnings(as.numeric(as.character(.))))
   ) %>%
   rowwise() %>%
   mutate(
-    ind_curriculo = mean(c(q06_curriculo, q07_carga_horaria), na.rm = TRUE),
-    ind_comunicacao = mean(c(q08_ava_usabilidade, q09_interatividade, q10_conectividade), na.rm = TRUE),
-    ind_material = mean(c(q11_material_qualidade, q12_acessibilidade), na.rm = TRUE),
-    ind_avaliacao = mean(c(q13_coerencia_aval, q14_feedback), na.rm = TRUE),
-    ind_equipe = mean(c(q15_docente, q16_tutor_dist, q17_tutor_pres, q18_suporte), na.rm = TRUE),
-    ind_infra_gestao = mean(c(q19_polo_lab, q20_biblioteca, q21_secretaria, q22_coordenacao), na.rm = TRUE),
-    igq_geral = mean(c(ind_curriculo, ind_comunicacao, ind_material, ind_avaliacao, ind_equipe, ind_infra_gestao), na.rm = TRUE)
+    icc = mean(c(q06_curriculo, q07_carga_horaria), na.rm = TRUE),
+    isc = mean(c(q08_ava_usabilidade, q09_interatividade, q10_conectividade), na.rm = TRUE),
+    imd = mean(c(q11_material_qualidade, q12_acessibilidade), na.rm = TRUE),
+    iav = mean(c(q13_coerencia_aval, q14_feedback), na.rm = TRUE),
+    iem = mean(c(q15_docente, q16_tutor_dist, q17_tutor_pres, q18_suporte), na.rm = TRUE),
+    iig = mean(c(q19_polo_lab, q20_biblioteca, q21_secretaria, q22_coordenacao), na.rm = TRUE)
   ) %>%
   ungroup()
-```
-# Visão Geral
-# Variáveis globais utilizadas nos cartões (valuebox) do painel
-# Objetos globais de resumo para os cartões (valuebox) da página principal
+
+# 5. Variáveis globais para os cartões (KPIs)
 total_resp   <- nrow(df)
-total_cursos <- dplyr::n_distinct(df$curso, na.rm = TRUE)
-total_polos  <- dplyr::n_distinct(df$polo, na.rm = TRUE)
-media_igq    <- mean(df$igq_geral, na.rm = TRUE)
-media_sat    <- mean(df$q23_satisfacao_global, na.rm = TRUE)
-## Row {height=22%}
-```
-
-```{r}
-#| content: valuebox
-#| title: "Total de Respondentes"
-list(icon = "people-fill", color = "primary", value = total_resp)
-```
-
-```{r}
-#| content: valuebox
-#| title: "Satisfação Global (Escala 1 a 5)"
-list(icon = "star-fill", color = "success", value = media_global)
-```
-
-```{r}
-#| content: valuebox
-#| title: "Pensaram em Desistir (%)"
-list(icon = "exclamation-triangle-fill", color = "warning", value = paste0(pct_evasao, "%"))
-```
-
-```{r}
-#| content: valuebox
-#| title: "Última Atualização"
-list(icon = "clock-history", color = "light", value = ultima_att) 
-Última atualização
-::: {.valuebox .card-data icon="clock" color="light"}
-`r format(Sys.time(),  tz = "America/Sao_Paulo", "%d/%m/%Y %H:%M")`
-:::
-```
-
-## Row {height=78%}
-
-### Column {width=58%}
-
-```{r}
-#| title: "Referenciais de Qualidade MEC — Índices Sintéticos (Meta = 4,0)"
-indices_df <- df %>%
-  summarise(
-    `Concepção e Currículo (ICC)`     = mean(icc, na.rm = TRUE),
-    `Sistemas de Comunicação (ISC)`   = mean(isc, na.rm = TRUE),
-    `Material Didático (IMD)`         = mean(imd, na.rm = TRUE),
-    `Avaliação da Aprendizagem (IAV)` = mean(iav, na.rm = TRUE),
-    `Equipe Multidisciplinar (IEM)`   = mean(iem, na.rm = TRUE),
-    `Infraestrutura e Gestão (IIG)`   = mean(iig, na.rm = TRUE)
-  ) %>%
-  pivot_longer(everything(), names_to = "Dimensao", values_to = "Media") %>%
-  mutate(Media = round(Media, 2))
-
-plot_ly(
-  indices_df,
-  x = ~Media,
-  y = ~reorder(Dimensao, Media),
-  type = "bar",
-  orientation = "h",
-  text = ~Media,
-  textposition = "auto",
-  marker = list(color = "#006633")
-) %>%
-  layout(
-    autosize = TRUE,
-    legend = list(orientation = "h", x = 0, y = -0.25),
-    margin = list(l = 40, r = 20, t = 40, b = 60)
-    xaxis = list(title = "Nota Média (1 a 5)", range = c(0, 5.2)),
-    yaxis = list(title = ""),
-    shapes = list(
-      list(
-        type = "line", x0 = 4, x1 = 4, y0 = -0.5, y1 = 5.5,
-        line = list(color = "#d9534f", dash = "dash", width = 2)
-      )
-    )
-  )
-  config(responsive = TRUE, displayModeBar = FALSE)
-```
-
-### Column {width=42%}
-
-```{r}
-#| title: "Fatores de Permanência e Risco de Evasão (Q22)"
-evasao_df <- df %>%
-  filter(!is.na(q_22)) %>%
-  count(q_22) %>%
-  arrange(desc(n))
-
-plot_ly(
-  evasao_df,
-  labels = ~q_22,
-  values = ~n,
-  type = "pie",
-  hole = 0.45,
-  textinfo = "percent"
-) %>%
-  layout(
-    autosize = TRUE,
-    showlegend = TRUE,
-    legend = list(orientation = "h", x = 0, y = -0.25),
-    margin = list(l = 40, r = 20, t = 40, b = 60)
-    
-  )
-  config(responsive = TRUE, displayModeBar = FALSE)
-```
-
-# Diagnóstico por Polo
-
-## Row
-
-```{r}
-#| title: "Semáforo dos Referenciais por Polo Presencial (Verde > 4,0 | Amarelo 3,0–4,0 | Vermelho < 3,0)"
-polo_summary <- df %>%
-  group_by(Polo = polo) %>%
-  summarise(
-    Resp.                 = n(),
-    `Currículo (ICC)`     = round(mean(icc, na.rm = TRUE), 2),
-    `Comunicação (ISC)`   = round(mean(isc, na.rm = TRUE), 2),
-    `Material (IMD)`      = round(mean(imd, na.rm = TRUE), 2),
-    `Avaliação (IAV)`     = round(mean(iav, na.rm = TRUE), 2),
-    `Equipe (IEM)`        = round(mean(iem, na.rm = TRUE), 2),
-    `Infra/Gestão (IIG)`  = round(mean(iig, na.rm = TRUE), 2),
-    `Satisfação Geral`    = round(mean(q_21, na.rm = TRUE), 2),
-    .groups = "drop"
-  ) %>%
-  arrange(desc(Resp.))
-
-datatable(
-  polo_summary,
-  filter = "top",
-  extensions = "Responsive",
-  options = list(
-    pageLength = 5,
-    autoWidth = TRUE,
-    scrollX = TRUE,
-    language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json")
-  ),
-  rownames = FALSE
-) %>%
-  formatStyle(
-    c("Currículo (ICC)", "Comunicação (ISC)", "Material (IMD)", "Avaliação (IAV)", "Equipe (IEM)", "Infra/Gestão (IIG)", "Satisfação Geral"),
-    backgroundColor = styleInterval(c(3.0, 4.0), c("#f8d7da", "#fff3cd", "#d4edda"))
-  )
-```
-
-# Desempenho por Curso
-
-## Row
-
-```{r}
-#| title: "Comparativo dos Referenciais de Qualidade por Curso UAB/UFABC"
-curso_summary <- df %>%
-  group_by(Curso = curso) %>%
-  summarise(
-    Resp.                 = n(),
-    `Currículo (ICC)`     = round(mean(icc, na.rm = TRUE), 2),
-    `Comunicação (ISC)`   = round(mean(isc, na.rm = TRUE), 2),
-    `Material (IMD)`      = round(mean(imd, na.rm = TRUE), 2),
-    `Avaliação (IAV)`     = round(mean(iav, na.rm = TRUE), 2),
-    `Equipe (IEM)`        = round(mean(iem, na.rm = TRUE), 2),
-    `Infra/Gestão (IIG)`  = round(mean(iig, na.rm = TRUE), 2),
-    `Satisfação Geral`    = round(mean(q_21, na.rm = TRUE), 2),
-    .groups = "drop"
-  ) %>%
-  arrange(desc(Resp.))
-
-datatable(
-  curso_summary,
-  filter = "top",
-  options = list(pageLength = 15, autoWidth = TRUE),
-  rownames = FALSE
-) %>%
-  formatStyle(
-    c("Currículo (ICC)", "Comunicação (ISC)", "Material (IMD)", "Avaliação (IAV)", "Equipe (IEM)", "Infra/Gestão (IIG)", "Satisfação Geral"),
-    backgroundColor = styleInterval(c(3.0, 4.0), c("#f8d7da", "#fff3cd", "#d4edda"))
-  )
-```
-
-# Voz do Estudante
-
-## Row
-
-```{r}
-#| title: "Relatos Qualitativos — Pontos Fortes e Sugestões de Melhoria"
-comentarios_df <- df %>%
-  select(
-    Curso = curso,
-    Polo = polo,
-    `Pontos Fortes (Q23)` = q_23,
-    `Sugestões de Melhoria (Q24)` = q_24
-  ) %>%
-  filter(!is.na(`Pontos Fortes (Q23)`) | !is.na(`Sugestões de Melhoria (Q24)`))
-
-datatable(
-  comentarios_df,
-  filter = "top",
-  extensions = "Responsive",
-  options = list(
-    pageLength = 5,
-    autoWidth = TRUE,
-    scrollX = TRUE,
-    language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json")
-  )
-  rownames = FALSE
-)
-```
+media_global <- ifelse(all(is.na(df$q23_satisfacao_global)), 0, round(mean(df$q23_satisfacao_global, na.rm = TRUE), 2))
+pct_evasao   <- ifelse(all(is.na(df$q24_evasao_motivo)), 0, round(mean(df$q24_evasao_motivo != "Não pensei", na.rm = TRUE) * 100, 1))
+ultima_att   <- format(Sys.time(), tz = "America/Sao_Paulo", "%d/%m/%Y %H:%M")
