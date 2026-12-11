@@ -146,10 +146,14 @@ df <- df_raw %>%
 ```
 # Visão Geral
 # Variáveis globais utilizadas nos cartões (valuebox) do painel
-total_resp <- nrow(df)
-media_igq  <- mean(df$igq_geral, na.rm = TRUE)
-media_sat  <- mean(df$q23_satisfacao_global, na.rm = TRUE)
+# Objetos globais de resumo para os cartões (valuebox) da página principal
+total_resp   <- nrow(df)
+total_cursos <- dplyr::n_distinct(df$curso, na.rm = TRUE)
+total_polos  <- dplyr::n_distinct(df$polo, na.rm = TRUE)
+media_igq    <- mean(df$igq_geral, na.rm = TRUE)
+media_sat    <- mean(df$q23_satisfacao_global, na.rm = TRUE)
 ## Row {height=22%}
+```
 
 ```{r}
 #| content: valuebox
