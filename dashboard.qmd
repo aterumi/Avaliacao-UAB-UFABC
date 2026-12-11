@@ -21,7 +21,8 @@ format:
 </style>
 
 
-```{r setup, include=FALSE}
+```
+{r setup, include=FALSE}
 library(tidyverse)
 library(googlesheets4)
 library(plotly)
@@ -142,7 +143,7 @@ df <- df_raw %>%
     igq_geral = mean(c(ind_curriculo, ind_comunicacao, ind_material, ind_avaliacao, ind_equipe, ind_infra_gestao), na.rm = TRUE)
   ) %>%
   ungroup()
-
+```
 # Visão Geral
 
 ## Row {height=22%}
