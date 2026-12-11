@@ -83,7 +83,65 @@ total_resp   <- nrow(df)
 media_global <- round(mean(df$q_21, na.rm = TRUE), 2)
 pct_evasao   <- round(mean(df$q_22 != "Não pensei", na.rm = TRUE) * 100, 1)
 ultima_att   <- format(Sys.time(), "%d/%m/%Y %H:%M")
-```
+```#| label: setup
+#| include: false
+
+library(tidyverse)
+library(googlesheets4)
+library(plotly)
+library(DT)
+
+# Autenticação via conta de serviço (variável de ambiente no GitHub Actions)
+gs4_auth(path = Sys.getenv("GS4_SERVICE_ACCOUNT"))
+
+# Lê a planilha do Google Sheets usando a URL configurada nos Secrets
+sheet_url <- Sys.getenv("GS4_SHEET_URL")
+df_raw <- read_sheet(sheet_url)
+
+# Renomeia as 32 colunas SEM usar pipe (%>%) no final desta atribuição
+names(df_raw) <- c(
+  "timestamp",
+  "curso", "polo", "horas_estudo", "estado", "municipio",
+  "q06_curriculo", "q07_carga_horaria",
+  "q08_ava_usabilidade", "q09_interatividade", "q10_conectividade",
+  "q11_material_qualidade", "q12_acessibilidade",
+  "q13_coerencia_aval", "q14_feedback",
+  "q15_docente", "q16_tutor_dist", "q17_tutor_pres", "q18_suporte",
+  "q19_polo_lab", "q20_biblioteca", "q21_secretaria", "q22_coordenacao",
+  "q23_satisfacao_global",
+  "q24_evasao_motivo",
+  "q25_pontos_fortes", "q26_sugestoes",
+  "q27_situacao_profissional", "q28_atuacao_area", "q29_impacto_carreira",
+  "q30_formacao_continuada", "q31_contribuicao_formativa"
+)
+
+# Colunas de escala numérica (1 a 5), incluindo a Q31 de Egressos
+cols_numericas <- c(
+  "q06_curriculo", "q07_carga_horaria",
+  "q08_ava_usabilidade", "q09_interatividade", "q10_conectividade",
+  "q11_material_qualidade", "q12_acessibilidade",
+  "q13_coerencia_aval", "q14_feedback",
+  "q15_docente", "q16_tutor_dist", "q17_tutor_pres", "q18_suporte",
+  "q19_polo_lab", "q20_biblioteca", "q21_secretaria", "q22_coordenacao",
+  "q23_satisfacao_global", "q31_contribuicao_formativa"
+)
+
+# Processamento e cálculo dos índices sintéticos (MEC)
+df <- df_raw %>%
+  mutate(
+    across(all_of(cols_numericas), ~ suppressWarnings(as.numeric(as.character(.))))
+  ) %>%
+  rowwise() %>%
+  mutate(
+    ind_curriculo = mean(c(q06_curriculo, q07_carga_horaria), na.rm = TRUE),
+    ind_comunicacao = mean(c(q08_ava_usabilidade, q09_interatividade, q10_conectividade), na.rm = TRUE),
+    ind_material = mean(c(q11_material_qualidade, q12_acessibilidade), na.rm = TRUE),
+    ind_avaliacao = mean(c(q13_coerencia_aval, q14_feedback), na.rm = TRUE),
+    ind_equipe = mean(c(q15_docente, q16_tutor_dist, q17_tutor_pres, q18_suporte), na.rm = TRUE),
+    ind_infra_gestao = mean(c(q19_polo_lab, q20_biblioteca, q21_secretaria, q22_coordenacao), na.rm = TRUE),
+    igq_geral = mean(c(ind_curriculo, ind_comunicacao, ind_material, ind_avaliacao, ind_equipe, ind_infra_gestao), na.rm = TRUE)
+  ) %>%
+  ungroup()
 
 # Visão Geral
 
