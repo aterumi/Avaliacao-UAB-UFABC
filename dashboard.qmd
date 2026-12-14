@@ -90,7 +90,7 @@ total_resp   <- nrow(df)
 media_global <- ifelse(all(is.na(df$q23_satisfacao_global)), 0, round(mean(df$q23_satisfacao_global, na.rm = TRUE), 2))
 pct_evasao   <- ifelse(all(is.na(df$q24_evasao_motivo)), 0, round(mean(df$q24_evasao_motivo != "Não pensei", na.rm = TRUE) * 100, 1))
 ultima_att   <- format(Sys.time(), tz = "America/Sao_Paulo", "%d/%m/%Y %H:%M")
-
+```
 #Visão Geral
 #| content: valuebox
 #| title: "Total de Respondentes"
