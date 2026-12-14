@@ -26,7 +26,6 @@ library(googlesheets4)
 library(plotly)
 library(DT)
 
-# 1. Autenticação Não-Interativa via Conta de Serviço (GitHub Secrets)
 json_creds <- Sys.getenv("GS4_SERVICE_ACCOUNT")
 
 if (json_creds != "") {
@@ -37,11 +36,10 @@ if (json_creds != "") {
   gs4_auth()
 }
 
-# 2. Leitura direta da planilha vinculada ao Google Forms (32 colunas)
 sheet_url <- Sys.getenv("GS4_SHEET_URL")
 df_raw <- read_sheet(sheet_url, sheet = 1)
+df_raw <- df_raw[, 1:32]
 
-# 3. Renomeação posicional das 32 colunas (Timestamp + 31 questões)
 names(df_raw) <- c(
   "timestamp",
   "curso", "polo", "horas_estudo", "estado", "municipio",
@@ -58,7 +56,6 @@ names(df_raw) <- c(
   "q30_formacao_continuada", "q31_contribuicao_formativa"
 )
 
-# Colunas de escala numérica (1 a 5), incluindo a Q31 de Egressos
 cols_numericas <- c(
   "q06_curriculo", "q07_carga_horaria",
   "q08_ava_usabilidade", "q09_interatividade", "q10_conectividade",
@@ -69,7 +66,6 @@ cols_numericas <- c(
   "q23_satisfacao_global", "q31_contribuicao_formativa"
 )
 
-# 4. Tratamento (ETL) e cálculo dos índices sintéticos (MEC)
 df <- df_raw %>%
   mutate(
     across(all_of(cols_numericas), ~ suppressWarnings(as.numeric(as.character(.))))
@@ -85,34 +81,53 @@ df <- df_raw %>%
   ) %>%
   ungroup()
 
-# 5. Variáveis globais para os cartões (KPIs)
 total_resp   <- nrow(df)
 media_global <- ifelse(all(is.na(df$q23_satisfacao_global)), 0, round(mean(df$q23_satisfacao_global, na.rm = TRUE), 2))
 pct_evasao   <- ifelse(all(is.na(df$q24_evasao_motivo)), 0, round(mean(df$q24_evasao_motivo != "Não pensei", na.rm = TRUE) * 100, 1))
 ultima_att   <- format(Sys.time(), tz = "America/Sao_Paulo", "%d/%m/%Y %H:%M")
 ```
-#Visão Geral
+
+# Visão Geral
+
+## Row {height=22%}
+
+```{r}
 #| content: valuebox
 #| title: "Total de Respondentes"
 list(icon = "people-fill", color = "primary", value = total_resp)
+```
 
+```{r}
 #| content: valuebox
 #| title: "Satisfação Global (Escala 1 a 5)"
 list(icon = "star-fill", color = "success", value = media_global)
+```
 
+```{r}
 #| content: valuebox
 #| title: "Pensaram em Desistir (%)"
 list(icon = "exclamation-triangle-fill", color = "warning", value = paste0(pct_evasao, "%"))
+```
 
+::: {.valuebox .card-data icon="clock-history" color="light"}
+Última atualização
+`r ultima_att`
+:::
+
+## Row {height=78%}
+
+### Column {width=58%}
+
+```{r}
 #| title: "Referenciais de Qualidade MEC — Índices Sintéticos (Meta = 4,0)"
 indices_df <- df %>%
   summarise(
-    `Concepção e Currículo (ICC)`     = mean(icc, na.rm = TRUE),
-    `Sistemas de Comunicação (ISC)`   = mean(isc, na.rm = TRUE),
-    `Material Didático (IMD)`         = mean(imd, na.rm = TRUE),
-    `Avaliação da Aprendizagem (IAV)` = mean(iav, na.rm = TRUE),
-    `Equipe Multidisciplinar (IEM)`   = mean(iem, na.rm = TRUE),
-    `Infraestrutura e Gestão (IIG)`   = mean(iig, na.rm = TRUE)
+    "Concepção e Currículo (ICC)"     = mean(icc, na.rm = TRUE),
+    "Sistemas de Comunicação (ISC)"   = mean(isc, na.rm = TRUE),
+    "Material Didático (IMD)"         = mean(imd, na.rm = TRUE),
+    "Avaliação da Aprendizagem (IAV)" = mean(iav, na.rm = TRUE),
+    "Equipe Multidisciplinar (IEM)"   = mean(iem, na.rm = TRUE),
+    "Infraestrutura e Gestão (IIG)"   = mean(iig, na.rm = TRUE)
   ) %>%
   pivot_longer(everything(), names_to = "Dimensao", values_to = "Media") %>%
   mutate(Media = round(Media, 2))
@@ -140,8 +155,12 @@ plot_ly(
     )
   ) %>%
   config(responsive = TRUE, displayModeBar = FALSE)
+```
 
-  #| title: "Fatores de Permanência e Risco de Evasão (Q24)"
+### Column {width=42%}
+
+```{r}
+#| title: "Fatores de Permanência e Risco de Evasão (Q24)"
 evasao_df <- df %>%
   filter(!is.na(q24_evasao_motivo)) %>%
   count(q24_evasao_motivo) %>%
@@ -162,24 +181,28 @@ plot_ly(
     margin = list(l = 20, r = 20, t = 30, b = 60)
   ) %>%
   config(responsive = TRUE, displayModeBar = FALSE)
+```
 
-  ## Diagnóstico por polo#
-  
-  | title: "Referenciais por Polo Presencial (Verde > 4,0 | Amarelo 3,0–4,0 | Vermelho < 3,0)"
+# Diagnóstico por Polo
+
+## Row
+
+```{r}
+#| title: "Semáforo dos Referenciais por Polo Presencial (Verde > 4,0 | Amarelo 3,0–4,0 | Vermelho < 3,0)"
 polo_summary <- df %>%
   group_by(Polo = polo) %>%
   summarise(
-    Resp.                 = n(),
-    `Currículo (ICC)`     = round(mean(icc, na.rm = TRUE), 2),
-    `Comunicação (ISC)`   = round(mean(isc, na.rm = TRUE), 2),
-    `Material (IMD)`      = round(mean(imd, na.rm = TRUE), 2),
-    `Avaliação (IAV)`     = round(mean(iav, na.rm = TRUE), 2),
-    `Equipe (IEM)`        = round(mean(iem, na.rm = TRUE), 2),
-    `Infra/Gestão (IIG)`  = round(mean(iig, na.rm = TRUE), 2),
-    `Satisfação Geral`    = round(mean(q23_satisfacao_global, na.rm = TRUE), 2),
+    "Resp."               = n(),
+    "Currículo (ICC)"     = round(mean(icc, na.rm = TRUE), 2),
+    "Comunicação (ISC)"   = round(mean(isc, na.rm = TRUE), 2),
+    "Material (IMD)"      = round(mean(imd, na.rm = TRUE), 2),
+    "Avaliação (IAV)"     = round(mean(iav, na.rm = TRUE), 2),
+    "Equipe (IEM)"        = round(mean(iem, na.rm = TRUE), 2),
+    "Infra/Gestão (IIG)"  = round(mean(iig, na.rm = TRUE), 2),
+    "Satisfação Geral"    = round(mean(q23_satisfacao_global, na.rm = TRUE), 2),
     .groups = "drop"
   ) %>%
-  arrange(desc(Resp.))
+  arrange(desc(`Resp.`))
 
 datatable(
   polo_summary,
@@ -197,22 +220,28 @@ datatable(
     c("Currículo (ICC)", "Comunicação (ISC)", "Material (IMD)", "Avaliação (IAV)", "Equipe (IEM)", "Infra/Gestão (IIG)", "Satisfação Geral"),
     backgroundColor = styleInterval(c(3.0, 4.0), c("#f8d7da", "#fff3cd", "#d4edda"))
   )
-## Desempenho por Curso
-  #| title: "Comparativo dos Referenciais de Qualidade por Curso UAB/UFABC"
+```
+
+# Desempenho por Curso
+
+## Row
+
+```{r}
+#| title: "Comparativo dos Referenciais de Qualidade por Curso UAB/UFABC"
 curso_summary <- df %>%
   group_by(Curso = curso) %>%
   summarise(
-    Resp.                 = n(),
-    `Currículo (ICC)`     = round(mean(icc, na.rm = TRUE), 2),
-    `Comunicação (ISC)`   = round(mean(isc, na.rm = TRUE), 2),
-    `Material (IMD)`      = round(mean(imd, na.rm = TRUE), 2),
-    `Avaliação (IAV)`     = round(mean(iav, na.rm = TRUE), 2),
-    `Equipe (IEM)`        = round(mean(iem, na.rm = TRUE), 2),
-    `Infra/Gestão (IIG)`  = round(mean(iig, na.rm = TRUE), 2),
-    `Satisfação Geral`    = round(mean(q23_satisfacao_global, na.rm = TRUE), 2),
+    "Resp."               = n(),
+    "Currículo (ICC)"     = round(mean(icc, na.rm = TRUE), 2),
+    "Comunicação (ISC)"   = round(mean(isc, na.rm = TRUE), 2),
+    "Material (IMD)"      = round(mean(imd, na.rm = TRUE), 2),
+    "Avaliação (IAV)"     = round(mean(iav, na.rm = TRUE), 2),
+    "Equipe (IEM)"        = round(mean(iem, na.rm = TRUE), 2),
+    "Infra/Gestão (IIG)"  = round(mean(iig, na.rm = TRUE), 2),
+    "Satisfação Geral"    = round(mean(q23_satisfacao_global, na.rm = TRUE), 2),
     .groups = "drop"
   ) %>%
-  arrange(desc(Resp.))
+  arrange(desc(`Resp.`))
 
 datatable(
   curso_summary,
@@ -230,16 +259,20 @@ datatable(
     c("Currículo (ICC)", "Comunicação (ISC)", "Material (IMD)", "Avaliação (IAV)", "Equipe (IEM)", "Infra/Gestão (IIG)", "Satisfação Geral"),
     backgroundColor = styleInterval(c(3.0, 4.0), c("#f8d7da", "#fff3cd", "#d4edda"))
   )
+```
 
-  ## Voz do Estudante
+# Voz do Estudante
 
-  #| title: "Relatos Qualitativos — Pontos Fortes e Sugestões de Melhoria"
+## Row
+
+```{r}
+#| title: "Relatos Qualitativos — Pontos Fortes e Sugestões de Melhoria"
 comentarios_df <- df %>%
   select(
     Curso = curso,
     Polo = polo,
-    `Pontos Fortes (Q25)` = q25_pontos_fortes,
-    `Sugestões de Melhoria (Q26)` = q26_sugestoes
+    "Pontos Fortes (Q25)" = q25_pontos_fortes,
+    "Sugestões de Melhoria (Q26)" = q26_sugestoes
   ) %>%
   filter(!is.na(`Pontos Fortes (Q25)`) | !is.na(`Sugestões de Melhoria (Q26)`))
 
@@ -255,9 +288,13 @@ datatable(
   ),
   rownames = FALSE
 )
+```
 
-## Egressos
+# Egressos
 
+## Row {height=22%}
+
+```{r}
 #| content: valuebox
 #| title: "Índice de Contribuição Formativa (Q31)"
 media_q31 <- mean(df$q31_contribuicao_formativa, na.rm = TRUE)
@@ -267,7 +304,9 @@ list(
   color = ifelse(is.nan(media_q31), "secondary", ifelse(media_q31 >= 4.0, "success", "warning")),
   value = ifelse(is.nan(media_q31), "Sem dados", sprintf("%.2f / 5,00", media_q31))
 )
+```
 
+```{r}
 #| content: valuebox
 #| title: "Atuação Direta ou Correlata na Área (Q28)"
 pct_area <- df %>%
@@ -280,7 +319,9 @@ list(
   color = "primary",
   value = ifelse(length(pct_area) == 0 || is.nan(pct_area), "Sem dados", sprintf("%.1f%%", pct_area))
 )
+```
 
+```{r}
 #| content: valuebox
 #| title: "Verticalização / Pós-Graduação (Q30)"
 pct_vert <- df %>%
@@ -293,7 +334,13 @@ list(
   color = "info",
   value = ifelse(length(pct_vert) == 0 || is.nan(pct_vert), "Sem dados", sprintf("%.1f%%", pct_vert))
 )
+```
 
+## Row {height=39%}
+
+### Column {width=50%}
+
+```{r}
 #| title: "Situação Profissional Atual (Q27)"
 df %>%
   filter(!is.na(q27_situacao_profissional)) %>%
@@ -315,8 +362,12 @@ df %>%
     margin = list(l = 10, r = 20, t = 20, b = 40)
   ) %>%
   config(responsive = TRUE, displayModeBar = FALSE)
+```
 
-  #| title: "Atuação na Área de Formação (Q28)"
+### Column {width=50%}
+
+```{r}
+#| title: "Atuação na Área de Formação (Q28)"
 df %>%
   filter(!is.na(q28_atuacao_area)) %>%
   count(q28_atuacao_area) %>%
@@ -334,8 +385,14 @@ df %>%
     margin = list(l = 10, r = 10, t = 20, b = 60)
   ) %>%
   config(responsive = TRUE, displayModeBar = FALSE)
+```
 
-  #| title: "Principal Impacto na Carreira (Q29)"
+## Row {height=39%}
+
+### Column {width=50%}
+
+```{r}
+#| title: "Principal Impacto na Carreira (Q29)"
 df %>%
   filter(!is.na(q29_impacto_carreira)) %>%
   count(q29_impacto_carreira) %>%
@@ -356,8 +413,12 @@ df %>%
     margin = list(l = 10, r = 20, t = 20, b = 40)
   ) %>%
   config(responsive = TRUE, displayModeBar = FALSE)
+```
 
-  #| title: "Continuidade nos Estudos (Q30)"
+### Column {width=50%}
+
+```{r}
+#| title: "Continuidade nos Estudos (Q30)"
 df %>%
   filter(!is.na(q30_formacao_continuada)) %>%
   count(q30_formacao_continuada) %>%
@@ -378,5 +439,4 @@ df %>%
     margin = list(l = 10, r = 20, t = 20, b = 40)
   ) %>%
   config(responsive = TRUE, displayModeBar = FALSE)
-
-  
+```
